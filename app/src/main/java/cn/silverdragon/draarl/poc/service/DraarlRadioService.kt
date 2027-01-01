@@ -68,9 +68,10 @@ class DraarlRadioService : Service() {
     private val txExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "draarl-poc-udp-tx").apply { isDaemon = true }
     }
-    private val apiExecutor = Executors.newSingleThreadExecutor { r ->
+    private val apiExecutor = Executors.newFixedThreadPool(2) { r ->
         Thread(r, "draarl-poc-self-api").apply { isDaemon = true }
     }
+    private val selfTokenLock = Any()
     private val workerGen = AtomicInteger(0)
     private val running = AtomicBoolean(false)
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -98,6 +99,7 @@ class DraarlRadioService : Service() {
     @Volatile private var selfToken: String = ""
     @Volatile private var selfTokenExpiresAtMs: Long = 0L
     @Volatile private var selfApiUnsupported: Boolean = false
+    @Volatile private var cachedChannelsPage: cn.silverdragon.draarl.poc.net.DeviceSelfGroupsPage? = null
 
     private val pttBroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -120,6 +122,7 @@ class DraarlRadioService : Service() {
         super.onCreate()
         prefs = PocPrefs(this)
         config = prefs.load()
+        cachedChannelsPage = if (config.hasBinding) prefs.loadCachedChannels() else null
         toneHelper = ToneHelper()
         announcer = VoiceAnnouncer(this)
         audioEngine = OpusAudioEngine(this) { level ->
@@ -133,12 +136,18 @@ class DraarlRadioService : Service() {
             setReferenceCounted(false)
         }
         createNotificationChannel()
+        val cachedPage = cachedChannelsPage
+        val cachedCurrent = cachedPage?.items?.firstOrNull { it.id == cachedPage.currentGroupId }
         updateState {
             it.copy(
                 macAddress = config.macAddress,
                 callsign = config.callsign,
                 username = config.username,
-                ssid = config.ssid
+                ssid = config.ssid,
+                currentGroupId = cachedPage?.currentGroupId ?: it.currentGroupId,
+                currentGroupName = cachedCurrent?.name ?: it.currentGroupName,
+                onlineMemberCount = cachedCurrent?.onlineCount ?: it.onlineMemberCount,
+                disableSelfSwitch = cachedPage?.disableSelfSwitch ?: it.disableSelfSwitch
             )
         }
         registerPttReceiver()
@@ -233,10 +242,14 @@ class DraarlRadioService : Service() {
         totSeconds = cfg.totSeconds
     )
 
+    fun getCachedChannels(): DeviceSelfGroupsPage? = cachedChannelsPage
+
     fun loadChannels(onResult: (Result<DeviceSelfGroupsPage>) -> Unit) {
         runWithSelfToken(
             call = { token -> DraarlDeviceApi.fetchSelfGroups(config.apiBaseUrl, token) },
             onSuccess = { page ->
+                cachedChannelsPage = page
+                prefs.saveCachedChannels(page)
                 val currentGroup = page.items.firstOrNull { it.id == page.currentGroupId }
                 updateState {
                     it.copy(
@@ -259,6 +272,12 @@ class DraarlRadioService : Service() {
             call = { token -> DraarlDeviceApi.switchSelfGroup(config.apiBaseUrl, token, groupId) },
             onSuccess = { (newId, serverName) ->
                 val label = serverName.ifBlank { groupName }
+                cachedChannelsPage?.let { prev ->
+                    val updatedItems = prev.items.map { item -> item.copy(isCurrent = item.id == newId) }
+                    val updatedPage = prev.copy(currentGroupId = newId, items = updatedItems)
+                    cachedChannelsPage = updatedPage
+                    prefs.saveCachedChannels(updatedPage)
+                }
                 updateState {
                     it.copy(currentGroupId = newId, currentGroupName = label)
                 }
@@ -345,13 +364,13 @@ class DraarlRadioService : Service() {
         }
     }
 
-    private fun obtainSelfToken(forceRefresh: Boolean): String? {
+    private fun obtainSelfToken(forceRefresh: Boolean): String? = synchronized(selfTokenLock) {
         val now = System.currentTimeMillis()
         if (!forceRefresh && selfToken.isNotBlank() && now < selfTokenExpiresAtMs - 60_000L) {
             return selfToken
         }
         val cfg = config
-        return when (val res = DraarlDeviceApi.fetchSelfToken(cfg.apiBaseUrl, cfg.username, cfg.devicePassword, cfg.ssid, cfg.macAddress)) {
+        when (val res = DraarlDeviceApi.fetchSelfToken(cfg.apiBaseUrl, cfg.username, cfg.devicePassword, cfg.ssid, cfg.macAddress)) {
             is SelfApiResult.Ok -> {
                 selfApiUnsupported = false
                 selfToken = res.value.accessToken
@@ -384,6 +403,7 @@ class DraarlRadioService : Service() {
         stopTransmit()
         closeSocket()
         prefs.clearBinding()
+        cachedChannelsPage = null
         config = prefs.load()
         selfToken = ""
         selfTokenExpiresAtMs = 0L
@@ -598,6 +618,7 @@ class DraarlRadioService : Service() {
                 is PreCheckResult.NeedBind -> {
                     appendLog("服务端要求重新绑定: ${check.message}")
                     prefs.clearBinding()
+                    cachedChannelsPage = null
                     config = prefs.load()
                     continue
                 }

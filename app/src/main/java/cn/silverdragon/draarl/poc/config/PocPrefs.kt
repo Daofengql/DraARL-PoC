@@ -5,9 +5,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
 import cn.silverdragon.draarl.poc.BuildConfig
+import cn.silverdragon.draarl.poc.net.DeviceSelfGroup
+import cn.silverdragon.draarl.poc.net.DeviceSelfGroupsPage
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class DeviceConfig(
     val apiBaseUrl: String = PocPrefs.DEFAULT_API_URL,
@@ -95,7 +99,54 @@ class PocPrefs(context: Context) {
             .remove(KEY_CALLSIGN)
             .remove(KEY_SSID)
             .remove(KEY_DMR_ID)
+            .remove(KEY_CACHED_CHANNELS)
             .apply()
+    }
+
+    fun saveCachedChannels(page: DeviceSelfGroupsPage) {
+        val arr = JSONArray()
+        for (item in page.items) {
+            arr.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("name", item.name)
+                    .put("type", item.type)
+                    .put("online_count", item.onlineCount)
+                    .put("is_current", item.id == page.currentGroupId)
+            )
+        }
+        val root = JSONObject()
+            .put("current_group_id", page.currentGroupId)
+            .put("disable_self_switch", page.disableSelfSwitch)
+            .put("items", arr)
+        prefs.edit().putString(KEY_CACHED_CHANNELS, root.toString()).apply()
+    }
+
+    fun loadCachedChannels(): DeviceSelfGroupsPage? {
+        val raw = prefs.getString(KEY_CACHED_CHANNELS, null)?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        return runCatching {
+            val root = JSONObject(raw)
+            val currentGroupId = root.optInt("current_group_id", 0)
+            val disableSelfSwitch = root.optBoolean("disable_self_switch", false)
+            val arr = root.optJSONArray("items") ?: JSONArray()
+            val list = ArrayList<DeviceSelfGroup>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optInt("id", 0)
+                if (id <= 0) continue
+                list.add(
+                    DeviceSelfGroup(
+                        id = id,
+                        name = obj.optString("name", ""),
+                        type = obj.optInt("type", 1),
+                        onlineCount = obj.optInt("online_count", 0),
+                        isCurrent = id == currentGroupId || obj.optBoolean("is_current", false)
+                    )
+                )
+            }
+            DeviceSelfGroupsPage(currentGroupId, disableSelfSwitch, list)
+        }.getOrNull()
     }
 
     fun saveSettings(config: DeviceConfig) {
@@ -168,6 +219,7 @@ class PocPrefs(context: Context) {
         private const val KEY_AUTO_BOOT = "auto_boot"
         private const val KEY_TOT_SECONDS = "tot_seconds"
         private const val KEY_PLAYBACK_VOLUME = "playback_volume"
+        private const val KEY_CACHED_CHANNELS = "cached_channels_json"
 
         private val MAC_REGEX = Regex("^[0-9A-F]{2}(:[0-9A-F]{2}){5}$")
     }

@@ -87,7 +87,12 @@ class ChannelsActivity : Activity() {
                 val st = local.currentState()
                 currentGroupId = st.currentGroupId
                 disableSelfSwitch = st.disableSelfSwitch
-                renderCurrentHeader(st.displayChannel())
+                val cached = local.getCachedChannels()
+                if (cached != null && cached.items.isNotEmpty()) {
+                    applyGroupsPage(cached)
+                } else {
+                    renderCurrentHeader(st.displayChannel())
+                }
                 refreshGroups()
             }
         }
@@ -152,36 +157,53 @@ class ChannelsActivity : Activity() {
 
     private fun refreshGroups() {
         val svc = radioService ?: run {
-            tvEmpty.text = "服务未连接"
-            tvEmpty.visibility = View.VISIBLE
-            return
-        }
-        tvEmpty.text = "正在加载频道..."
-        tvEmpty.visibility = View.VISIBLE
-        svc.loadChannels { result ->
-            result.onSuccess { page ->
-                currentGroupId = page.currentGroupId
-                disableSelfSwitch = page.disableSelfSwitch
-                items = page.items
-                adapter.notifyDataSetChanged()
-                val activeName = page.items.firstOrNull { it.id == page.currentGroupId }?.name.orEmpty()
-                val label = if (page.currentGroupId > 0) {
-                    "#${page.currentGroupId} $activeName".trim()
-                } else {
-                    "未分组"
-                }
-                renderCurrentHeader(label)
-                if (page.items.isEmpty()) {
-                    tvEmpty.text = "暂无可切换频道\n私有群组请在手机端加入"
-                    tvEmpty.visibility = View.VISIBLE
-                } else {
-                    tvEmpty.visibility = View.GONE
-                    lvChannels.requestFocus()
-                }
-            }.onFailure { err ->
-                tvEmpty.text = err.message ?: "加载失败"
+            if (items.isEmpty()) {
+                tvEmpty.text = "服务未连接"
                 tvEmpty.visibility = View.VISIBLE
             }
+            return
+        }
+        val hasCache = items.isNotEmpty()
+        btnRefresh.isEnabled = false
+        btnRefresh.text = "刷新中..."
+        if (!hasCache) {
+            tvEmpty.text = "正在加载频道..."
+            tvEmpty.visibility = View.VISIBLE
+        }
+        svc.loadChannels { result ->
+            btnRefresh.isEnabled = true
+            btnRefresh.text = "刷新"
+            result.onSuccess { page ->
+                applyGroupsPage(page)
+            }.onFailure { err ->
+                if (items.isEmpty()) {
+                    tvEmpty.text = err.message ?: "加载失败"
+                    tvEmpty.visibility = View.VISIBLE
+                } else {
+                    Toast.makeText(this, err.message ?: "刷新失败，已显示缓存", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun applyGroupsPage(page: cn.silverdragon.draarl.poc.net.DeviceSelfGroupsPage) {
+        currentGroupId = page.currentGroupId
+        disableSelfSwitch = page.disableSelfSwitch
+        items = page.items
+        adapter.notifyDataSetChanged()
+        val activeName = page.items.firstOrNull { it.id == page.currentGroupId }?.name.orEmpty()
+        val label = if (page.currentGroupId > 0) {
+            "#${page.currentGroupId} $activeName".trim()
+        } else {
+            "未分组"
+        }
+        renderCurrentHeader(label)
+        if (page.items.isEmpty()) {
+            tvEmpty.text = "暂无可切换频道\n私有群组请在手机端加入"
+            tvEmpty.visibility = View.VISIBLE
+        } else {
+            tvEmpty.visibility = View.GONE
+            lvChannels.requestFocus()
         }
     }
 
