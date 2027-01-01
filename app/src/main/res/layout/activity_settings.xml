@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingsScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/poc_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/settingsContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <TextView
+            android:id="@+id/tvSettingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="6dp"
+            android:text="@string/settings_title"
+            android:textColor="@color/poc_text_primary"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnLearnPtt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_action_btn"
+            android:focusable="true"
+            android:padding="8dp"
+            android:stateListAnimator="@null"
+            android:text="PTT 按键学习（未学习）"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_primary" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="4dp">
+
+            <Button
+                android:id="@+id/btnVolDown"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_action_btn"
+                android:focusable="true"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="-"
+                android:textColor="@color/poc_text_primary"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvVolume"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="音量 80%"
+                android:textColor="@color/poc_text_primary"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnVolUp"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_action_btn"
+                android:focusable="true"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="+"
+                android:textColor="@color/poc_text_primary"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/cbToggleMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="点按切换发射"
+            android:textColor="@color/poc_text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbVolDownPtt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="音量下键作 PTT"
+            android:textColor="@color/poc_text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbSpeakerphone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="外放扬声器"
+            android:textColor="@color/poc_text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbRogerBeep"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="PTT 提示音"
+            android:textColor="@color/poc_text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbTts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="TTS 语音播报"
+            android:textColor="@color/poc_text_primary" />
+
+        <CheckBox
+            android:id="@+id/cbAutoBoot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="开机自启"
+            android:textColor="@color/poc_text_primary" />
+
+        <Button
+            android:id="@+id/btnSave"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_ptt_btn"
+            android:focusable="true"
+            android:padding="8dp"
+            android:stateListAnimator="@null"
+            android:text="保存并返回"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_primary"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnReconnect"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_action_btn"
+                android:focusable="true"
+                android:padding="6dp"
+                android:stateListAnimator="@null"
+                android:text="重新连接"
+                android:textAllCaps="false"
+                android:textColor="@color/poc_text_primary" />
+
+            <Button
+                android:id="@+id/btnRebind"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_action_btn"
+                android:focusable="true"
+                android:padding="6dp"
+                android:stateListAnimator="@null"
+                android:text="重新绑定"
+                android:textAllCaps="false"
+                android:textColor="@color/poc_amber" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnShowLogs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_action_btn"
+            android:focusable="true"
+            android:padding="6dp"
+            android:stateListAnimator="@null"
+            android:text="设备信息与日志"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_secondary" />
+
+    </LinearLayout>
+</ScrollView>

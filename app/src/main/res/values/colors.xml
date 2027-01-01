@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="poc_bg">#FF0D1117</color>
+    <color name="poc_surface">#FF161B22</color>
+    <color name="poc_surface_alt">#FF21262D</color>
+    <color name="poc_border">#FF30363D</color>
+    <color name="poc_focus">#FF38BDF8</color>
+    <color name="poc_text_primary">#FFF0F6FC</color>
+    <color name="poc_text_secondary">#FF8B949E</color>
+    <color name="poc_rx_green">#FF22C55E</color>
+    <color name="poc_tx_red">#FFEF4444</color>
+    <color name="poc_amber">#FFF59E0B</color>
+    <color name="poc_btn_idle">#FF1F6FEB</color>
+</resources>

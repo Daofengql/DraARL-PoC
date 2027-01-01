@@ -1,0 +1,13 @@
+[versions]
+agp = "9.3.0"
+concentus = "1.0.2"
+junit = "4.13.2"
+json = "20250517"
+
+[libraries]
+concentus = { group = "io.github.jaredmdobson", name = "concentus", version.ref = "concentus" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+json = { group = "org.json", name = "json", version.ref = "json" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

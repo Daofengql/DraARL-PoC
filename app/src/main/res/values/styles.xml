@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DraarlPoc" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/poc_bg</item>
+        <item name="android:colorBackground">@color/poc_bg</item>
+        <item name="android:statusBarColor">@color/poc_bg</item>
+        <item name="android:navigationBarColor">@color/poc_bg</item>
+        <item name="android:textColorPrimary">@color/poc_text_primary</item>
+        <item name="android:textColorSecondary">@color/poc_text_secondary</item>
+    </style>
+</resources>

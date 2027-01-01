@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/poc_bg"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <!-- Top status strip -->
+    <LinearLayout
+        android:id="@+id/statusBarRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/statusDot"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginEnd="6dp"
+            android:background="@color/poc_amber" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="正在启动..."
+            android:textColor="@color/poc_text_primary"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvRtt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:maxLines="1"
+            android:text="--ms"
+            android:textColor="@color/poc_text_secondary" />
+    </LinearLayout>
+
+    <!-- Main adaptive HUD card -->
+    <FrameLayout
+        android:id="@+id/heroCard"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_card"
+        android:padding="8dp">
+
+        <!-- Online / Idle / RX / TX view -->
+        <LinearLayout
+            android:id="@+id/panelRadio"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvIdentity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="未绑定"
+                android:textColor="@color/poc_text_primary"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvChannel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:clickable="true"
+                android:ellipsize="end"
+                android:focusable="true"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="未分组"
+                android:textColor="@color/poc_amber" />
+
+            <TextView
+                android:id="@+id/tvStateDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="待机"
+                android:textColor="@color/poc_rx_green"
+                android:textStyle="bold" />
+
+            <cn.silverdragon.draarl.poc.ui.LevelMeterView
+                android:id="@+id/levelMeter"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="6dp" />
+
+            <TextView
+                android:id="@+id/tvSubInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="2"
+                android:text=""
+                android:textColor="@color/poc_text_secondary" />
+        </LinearLayout>
+
+        <!-- Dynamic code + QR binding view -->
+        <LinearLayout
+            android:id="@+id/panelBinding"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <cn.silverdragon.draarl.poc.ui.QrCodeView
+                android:id="@+id/qrBindView"
+                android:layout_width="90dp"
+                android:layout_height="90dp"
+                android:layout_marginBottom="4dp" />
+
+            <LinearLayout
+                android:id="@+id/panelBindText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvBindHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="扫码或输入绑定码"
+                    android:textColor="@color/poc_amber" />
+
+                <TextView
+                    android:id="@+id/tvBindCode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="--- ---"
+                    android:textColor="@color/poc_text_primary"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvBindMeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/poc_text_secondary" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Primary PTT button -->
+    <Button
+        android:id="@+id/btnPtt"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_ptt_btn"
+        android:focusable="true"
+        android:nextFocusDown="@+id/btnChannels"
+        android:stateListAnimator="@null"
+        android:text="@string/btn_ptt_idle"
+        android:textAllCaps="false"
+        android:textColor="@color/poc_text_primary"
+        android:textStyle="bold" />
+
+    <!-- Bottom compact action strip: 频道 | 静音 | 设置 -->
+    <LinearLayout
+        android:id="@+id/actionBar"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnChannels"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_btn"
+            android:focusable="true"
+            android:nextFocusUp="@+id/btnPtt"
+            android:nextFocusRight="@+id/btnMute"
+            android:padding="2dp"
+            android:stateListAnimator="@null"
+            android:text="频道"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_primary" />
+
+        <Button
+            android:id="@+id/btnMute"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_btn"
+            android:focusable="true"
+            android:nextFocusUp="@+id/btnPtt"
+            android:nextFocusLeft="@+id/btnChannels"
+            android:nextFocusRight="@+id/btnSettings"
+            android:padding="2dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_mute"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_primary" />
+
+        <Button
+            android:id="@+id/btnSettings"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_btn"
+            android:focusable="true"
+            android:nextFocusUp="@+id/btnPtt"
+            android:nextFocusLeft="@+id/btnMute"
+            android:padding="2dp"
+            android:stateListAnimator="@null"
+            android:text="@string/btn_settings"
+            android:textAllCaps="false"
+            android:textColor="@color/poc_text_primary" />
+    </LinearLayout>
+
+</LinearLayout>

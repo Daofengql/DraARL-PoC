@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DraARL PoC</string>
+    <string name="settings_title">设置与按键</string>
+    <string name="btn_ptt_idle">按住说话 PTT</string>
+    <string name="btn_ptt_tx">松开结束</string>
+    <string name="btn_mute">静音</string>
+    <string name="btn_unmute">取消静音</string>
+    <string name="btn_settings">设置</string>
+    <string name="btn_reconnect">重连</string>
+    <string name="btn_refresh_code">重新绑定</string>
+</resources>
