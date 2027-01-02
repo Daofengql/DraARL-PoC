@@ -125,9 +125,23 @@ class DraarlRadioService : Service() {
         cachedChannelsPage = if (config.hasBinding) prefs.loadCachedChannels() else null
         toneHelper = ToneHelper()
         announcer = VoiceAnnouncer(this)
-        audioEngine = OpusAudioEngine(this) { level ->
-            updateState { it.copy(audioLevel = level) }
-        }
+        audioEngine = OpusAudioEngine(
+            context = this,
+            onLevel = { level -> updateState { it.copy(audioLevel = level) } },
+            onRxRs = { report ->
+                updateState { state ->
+                    if (!state.isTransmitting && state.rxSpeaker.isNotEmpty()) {
+                        state.copy(
+                            rxReadability = report.readability,
+                            rxStrength = report.strength,
+                            rxSnrDb = report.snrDb
+                        )
+                    } else {
+                        state
+                    }
+                }
+            }
+        )
         audioEngine.setSpeakerphoneOn(config.speakerphoneOn)
         audioEngine.setVolumePercent(config.playbackVolume)
 
@@ -278,8 +292,21 @@ class DraarlRadioService : Service() {
                     cachedChannelsPage = updatedPage
                     prefs.saveCachedChannels(updatedPage)
                 }
+                audioEngine.resetRxRs()
                 updateState {
-                    it.copy(currentGroupId = newId, currentGroupName = label)
+                    it.copy(
+                        currentGroupId = newId,
+                        currentGroupName = label,
+                        rxSpeaker = "",
+                        audioLevel = 0f,
+                        rxReadability = 0,
+                        rxStrength = 0,
+                        rxSnrDb = -1,
+                        lastRxSpeaker = "",
+                        lastRxReadability = 0,
+                        lastRxStrength = 0,
+                        lastRxSnrDb = -1
+                    )
                 }
                 appendLog("已切换到频道 #$newId $label")
                 if (label.isNotBlank()) speakIfEnabled("已切换到 $label")
@@ -395,6 +422,20 @@ class DraarlRadioService : Service() {
     fun reconnectNow() {
         stopTransmit()
         closeSocket()
+        audioEngine.resetRxRs()
+        updateState {
+            it.copy(
+                rxSpeaker = "",
+                audioLevel = 0f,
+                rxReadability = 0,
+                rxStrength = 0,
+                rxSnrDb = -1,
+                lastRxSpeaker = "",
+                lastRxReadability = 0,
+                lastRxStrength = 0,
+                lastRxSnrDb = -1
+            )
+        }
         appendLog("手动重连")
         restartWorkerLoop()
     }
@@ -402,6 +443,7 @@ class DraarlRadioService : Service() {
     fun requestNewBinding() {
         stopTransmit()
         closeSocket()
+        audioEngine.resetRxRs()
         prefs.clearBinding()
         cachedChannelsPage = null
         config = prefs.load()
@@ -417,6 +459,15 @@ class DraarlRadioService : Service() {
                 bindingExpiresAtMs = 0L,
                 serverLabel = "",
                 rttMs = -1,
+                rxSpeaker = "",
+                audioLevel = 0f,
+                rxReadability = 0,
+                rxStrength = 0,
+                rxSnrDb = -1,
+                lastRxSpeaker = "",
+                lastRxReadability = 0,
+                lastRxStrength = 0,
+                lastRxSnrDb = -1,
                 currentGroupId = 0,
                 currentGroupName = "",
                 onlineMemberCount = 0,
@@ -469,6 +520,11 @@ class DraarlRadioService : Service() {
             toneHelper.playAlert()
             return
         }
+        if (uiState.rxSpeaker.isNotEmpty()) {
+            rxClearToken?.let { mainHandler.removeCallbacks(it) }
+            rxClearToken = null
+            finalizeCurrentRxTurn(clearRxSpeaker = false)
+        }
         val ok = audioEngine.startCapture(
             onPacket = { merged -> sendVoicePacket(merged) },
             onError = { err ->
@@ -489,6 +545,9 @@ class DraarlRadioService : Service() {
                 isTransmitting = true,
                 txElapsedSec = 0,
                 rxSpeaker = "",
+                rxReadability = 0,
+                rxStrength = 0,
+                rxSnrDb = -1,
                 statusText = "发射中",
                 errorMessage = ""
             )
@@ -879,10 +938,32 @@ class DraarlRadioService : Service() {
                         append(pkt.ssid)
                     }
                 }
-                audioEngine.enqueuePlayback(pkt.data)
-                if (uiState.rxSpeaker != speaker) {
-                    updateState { it.copy(rxSpeaker = speaker, statusText = "接收: $speaker") }
+                val prevSpeaker = uiState.rxSpeaker
+                if (prevSpeaker.isEmpty()) {
+                    audioEngine.resetRxRs()
+                    updateState {
+                        it.copy(
+                            rxSpeaker = speaker,
+                            rxReadability = 0,
+                            rxStrength = 0,
+                            rxSnrDb = -1,
+                            statusText = "接收: $speaker"
+                        )
+                    }
+                } else if (prevSpeaker != speaker) {
+                    finalizeCurrentRxTurn(clearRxSpeaker = false)
+                    updateState {
+                        it.copy(
+                            rxSpeaker = speaker,
+                            rxReadability = 0,
+                            rxStrength = 0,
+                            rxSnrDb = -1,
+                            statusText = "接收: $speaker"
+                        )
+                    }
                 }
+                audioEngine.recordRxPacketArrival(now)
+                audioEngine.enqueuePlayback(pkt.data)
                 scheduleRxClear()
             }
             DraarlProtocol.TYPE_TEXT -> {
@@ -926,17 +1007,41 @@ class DraarlRadioService : Service() {
         }
     }
 
+    private fun finalizeCurrentRxTurn(clearRxSpeaker: Boolean) {
+        val speaker = uiState.rxSpeaker
+        val finalReport = audioEngine.finalizeRxRs()
+        if (speaker.isNotEmpty() && finalReport != null) {
+            appendLog("接收 $speaker · RS ${finalReport.code} (SNR ${finalReport.snrDb}dB)")
+        }
+        updateState { state ->
+            var next = state
+            if (speaker.isNotEmpty() && finalReport != null) {
+                next = next.copy(
+                    lastRxSpeaker = speaker,
+                    lastRxReadability = finalReport.readability,
+                    lastRxStrength = finalReport.strength,
+                    lastRxSnrDb = finalReport.snrDb
+                )
+            }
+            if (clearRxSpeaker) {
+                next = next.copy(
+                    rxSpeaker = "",
+                    audioLevel = 0f,
+                    rxReadability = 0,
+                    rxStrength = 0,
+                    rxSnrDb = -1,
+                    statusText = if (next.phase == RadioPhase.ONLINE) "待机监听" else next.statusText
+                )
+            }
+            next
+        }
+    }
+
     private fun scheduleRxClear() {
         rxClearToken?.let { mainHandler.removeCallbacks(it) }
         val task = Runnable {
             if (!uiState.isTransmitting && uiState.rxSpeaker.isNotEmpty()) {
-                updateState {
-                    it.copy(
-                        rxSpeaker = "",
-                        audioLevel = 0f,
-                        statusText = if (it.phase == RadioPhase.ONLINE) "待机监听" else it.statusText
-                    )
-                }
+                finalizeCurrentRxTurn(clearRxSpeaker = true)
             }
         }
         rxClearToken = task

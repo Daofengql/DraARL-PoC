@@ -25,6 +25,13 @@ data class RadioUiState(
     val txElapsedSec: Int = 0,
     val rxSpeaker: String = "",
     val audioLevel: Float = 0f,
+    val rxReadability: Int = 0,
+    val rxStrength: Int = 0,
+    val rxSnrDb: Int = -1,
+    val lastRxSpeaker: String = "",
+    val lastRxReadability: Int = 0,
+    val lastRxStrength: Int = 0,
+    val lastRxSnrDb: Int = -1,
     val muted: Boolean = false,
     val lastTextMessage: String = "",
     val errorMessage: String = "",
@@ -49,4 +56,12 @@ data class RadioUiState(
         val raw = bindingCode.trim()
         return if (raw.length == 6) raw.substring(0, 3) + " " + raw.substring(3) else raw
     }
+
+    fun hasLiveRs(): Boolean = rxReadability in 1..5 && rxStrength in 1..9
+
+    fun hasLastRs(): Boolean = lastRxReadability in 1..5 && lastRxStrength in 1..9
+
+    fun liveRsCode(): String = if (hasLiveRs()) "$rxReadability$rxStrength" else "--"
+
+    fun lastRsCode(): String = if (hasLastRs()) "$lastRxReadability$lastRxStrength" else ""
 }

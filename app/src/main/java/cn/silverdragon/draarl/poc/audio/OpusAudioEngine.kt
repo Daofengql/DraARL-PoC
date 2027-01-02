@@ -79,7 +79,8 @@ fun computeNormalizedRms(pcm: ShortArray): Float {
 
 class OpusAudioEngine(
     context: Context,
-    private val onLevel: (Float) -> Unit
+    private val onLevel: (Float) -> Unit,
+    private val onRxRs: (RsReport) -> Unit = {}
 ) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val released = AtomicBoolean(false)
@@ -90,6 +91,7 @@ class OpusAudioEngine(
         Thread(r, "draarl-poc-playback").apply { isDaemon = true }
     }
     private val codec = OpusFrameCodec()
+    private val rsEstimator = VoiceRsEstimator()
     private val startupSilence = ShortArray(OpusFormat.SAMPLE_RATE * 60 / 1_000)
 
     @Volatile private var muted = false
@@ -122,6 +124,17 @@ class OpusAudioEngine(
             @Suppress("DEPRECATION")
             audioManager.isSpeakerphoneOn = enabled
         }
+    }
+
+    fun recordRxPacketArrival(timestampMs: Long) {
+        if (released.get() || muted || capturing.get()) return
+        rsEstimator.onPacketArrived(timestampMs)
+    }
+
+    fun finalizeRxRs(): RsReport? = rsEstimator.finalizeAndReset()
+
+    fun resetRxRs() {
+        rsEstimator.reset()
     }
 
     fun enqueuePlayback(mergedOpus: ByteArray) {
@@ -264,6 +277,7 @@ class OpusAudioEngine(
                     val pcm = codec.decode(frame)
                     if (pcm.isNotEmpty()) {
                         onLevel(computeNormalizedRms(pcm))
+                        rsEstimator.processFrame(pcm)?.let(onRxRs)
                         track.write(pcm, 0, pcm.size)
                         lastWriteNanos = System.nanoTime()
                     }
