@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -47,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var tvChannel: TextView
     private lateinit var tvStateDetail: TextView
     private lateinit var levelMeter: LevelMeterView
+    private lateinit var tvRsReport: TextView
     private lateinit var tvSubInfo: TextView
     private lateinit var panelBinding: LinearLayout
     private lateinit var qrBindView: QrCodeView
@@ -64,6 +66,8 @@ class MainActivity : Activity() {
     private var serviceBound = false
     private var latestState = RadioUiState()
     private var lastCountdownRefresh = 0L
+    private var currentTier = DisplayProfile.Tier.STANDARD
+    private var currentLandscape = false
 
     private val stateListener: (RadioUiState) -> Unit = { state ->
         latestState = state
@@ -173,6 +177,7 @@ class MainActivity : Activity() {
         tvChannel = findViewById(R.id.tvChannel)
         tvStateDetail = findViewById(R.id.tvStateDetail)
         levelMeter = findViewById(R.id.levelMeter)
+        tvRsReport = findViewById(R.id.tvRsReport)
         tvSubInfo = findViewById(R.id.tvSubInfo)
         panelBinding = findViewById(R.id.panelBinding)
         qrBindView = findViewById(R.id.qrBindView)
@@ -190,6 +195,8 @@ class MainActivity : Activity() {
     private fun applyAdaptiveProfile() {
         val dm = resources.displayMetrics
         val p = DisplayProfile.fromPixels(dm.widthPixels, dm.heightPixels, dm.density)
+        currentTier = p.tier
+        currentLandscape = p.isLandscape
 
         rootContainer.setPadding(p.paddingPx, p.paddingPx, p.paddingPx, p.paddingPx)
         (heroCard.layoutParams as LinearLayout.LayoutParams).apply {
@@ -210,8 +217,12 @@ class MainActivity : Activity() {
         (levelMeter.layoutParams as LinearLayout.LayoutParams).apply {
             height = p.meterHeightPx
             topMargin = p.gapPx
-            bottomMargin = p.gapPx
+            bottomMargin = (p.gapPx * 0.6f).toInt().coerceAtLeast(2)
             levelMeter.layoutParams = this
+        }
+        (tvRsReport.layoutParams as LinearLayout.LayoutParams).apply {
+            bottomMargin = (p.gapPx * 0.6f).toInt().coerceAtLeast(2)
+            tvRsReport.layoutParams = this
         }
         val dotSize = (p.statusTextPx * 0.65f).toInt().coerceIn(6, 14)
         (statusDot.layoutParams as LinearLayout.LayoutParams).apply {
@@ -226,6 +237,7 @@ class MainActivity : Activity() {
         tvIdentity.setTextSize(TypedValue.COMPLEX_UNIT_PX, p.heroTitlePx)
         tvChannel.setTextSize(TypedValue.COMPLEX_UNIT_PX, p.bodyTextPx)
         tvStateDetail.setTextSize(TypedValue.COMPLEX_UNIT_PX, p.statusTextPx)
+        tvRsReport.setTextSize(TypedValue.COMPLEX_UNIT_PX, (p.bodyTextPx * 1.02f).coerceAtLeast(10f))
         tvSubInfo.setTextSize(TypedValue.COMPLEX_UNIT_PX, p.bodyTextPx)
         tvBindHint.setTextSize(TypedValue.COMPLEX_UNIT_PX, (p.bodyTextPx * 0.92f).coerceAtLeast(10f))
         val sideBySide = p.isLandscape || p.tier == DisplayProfile.Tier.COMPACT
@@ -351,6 +363,7 @@ class MainActivity : Activity() {
             qrBindView.setContent("")
             tvIdentity.text = state.displayIdentity()
             tvChannel.text = state.displayChannel()
+            val compactRs = currentTier == DisplayProfile.Tier.MICRO || currentLandscape
             when {
                 state.isTransmitting -> {
                     val mm = state.txElapsedSec / 60
@@ -358,21 +371,60 @@ class MainActivity : Activity() {
                     tvStateDetail.text = String.format(Locale.US, "发射中 %02d:%02d", mm, ss)
                     tvStateDetail.setTextColor(0xFFEF4444.toInt())
                     levelMeter.setLevel(state.audioLevel, 0xFFEF4444.toInt())
+                    tvRsReport.visibility = View.GONE
                 }
                 state.rxSpeaker.isNotEmpty() -> {
                     tvStateDetail.text = "接收: ${state.rxSpeaker}"
                     tvStateDetail.setTextColor(0xFF22C55E.toInt())
-                    levelMeter.setLevel(state.audioLevel, 0xFF22C55E.toInt())
+                    val liveStrength = if (state.hasLiveRs()) {
+                        state.rxStrength
+                    } else {
+                        (state.audioLevel * 9f).toInt().coerceIn(0, 9)
+                    }
+                    levelMeter.setSignalStrength(liveStrength, active = true)
+                    tvRsReport.visibility = View.VISIBLE
+                    if (state.hasLiveRs()) {
+                        tvRsReport.text = if (compactRs) {
+                            "RS ${state.liveRsCode()}"
+                        } else {
+                            "RS ${state.liveRsCode()} · SNR ${state.rxSnrDb}dB"
+                        }
+                        tvRsReport.setTextColor(
+                            when {
+                                state.rxReadability >= 4 -> 0xFF22C55E.toInt()
+                                state.rxReadability == 3 -> 0xFFF59E0B.toInt()
+                                else -> 0xFFEF4444.toInt()
+                            }
+                        )
+                        tvRsReport.typeface = Typeface.DEFAULT_BOLD
+                    } else {
+                        tvRsReport.text = "RS --"
+                        tvRsReport.setTextColor(0xFF8B949E.toInt())
+                        tvRsReport.typeface = Typeface.DEFAULT
+                    }
                 }
                 state.phase == RadioPhase.ONLINE -> {
                     tvStateDetail.text = if (state.muted) "静音监听" else "待机监听"
                     tvStateDetail.setTextColor(if (state.muted) 0xFFF59E0B.toInt() else 0xFF22C55E.toInt())
-                    levelMeter.setLevel(0f, 0xFF22C55E.toInt())
+                    levelMeter.setSignalStrength(0, active = false)
+                    if (state.hasLastRs()) {
+                        tvRsReport.visibility = View.VISIBLE
+                        tvRsReport.text = if (compactRs || state.lastRxSpeaker.isBlank()) {
+                            "上次 RS ${state.lastRsCode()}"
+                        } else {
+                            "上次 ${state.lastRxSpeaker} · RS ${state.lastRsCode()}"
+                        }
+                        tvRsReport.setTextColor(0xFF8B949E.toInt())
+                        tvRsReport.typeface = Typeface.DEFAULT
+                    } else {
+                        tvRsReport.visibility = View.GONE
+                    }
                 }
                 else -> {
                     tvStateDetail.text = state.errorMessage.ifBlank { state.statusText }
                     tvStateDetail.setTextColor(0xFFF59E0B.toInt())
-                    levelMeter.setLevel(0f, 0xFFF59E0B.toInt())
+                    levelMeter.setSignalStrength(0, active = false)
+                    tvRsReport.visibility = View.GONE
                 }
             }
             tvSubInfo.text = when {
